@@ -87,7 +87,7 @@ function rank(rows){
     for(const group of stints.values()){let mid=median(group.map(x=>x.ms));clean.push(...group.filter(x=>group.length<5||x.ms<=mid*1.08))}
     if(!clean.length)continue;
     const times=clean.map(x=>x.ms).sort((a,b)=>a-b);const n=times.length,m=mean(times),drivers=new Set(clean.map(x=>x.driver).filter(Boolean)).size;
-    out.push({kart,laps:all.length,valid:n,best:times[0],top5:Math.round(mean(times.slice(0,5))),avg:Math.round(m),spread:Math.round(Math.sqrt(mean(times.map(x=>(x-m)**2)))),drivers,sessions:new Set(clean.map(x=>x.session)).size,confidence:n<5?'Insuficiente':n<20?'Baja':n<50||drivers<2?'Media':'Alta',score:null});
+    out.push({kart,laps:all.length,valid:n,best:times[0],top5:Math.round(mean(times.slice(0,5))),avg:Math.round(m),avgAll:Math.round(mean(all.map(x=>x.ms))),spread:Math.round(Math.sqrt(mean(times.map(x=>(x-m)**2)))),drivers,sessions:new Set(clean.map(x=>x.session)).size,confidence:n<5?'Insuficiente':n<20?'Baja':n<50||drivers<2?'Media':'Alta',score:null});
   }
   const eligible=out.filter(x=>x.valid>=5);
   if(eligible.length>=2){
