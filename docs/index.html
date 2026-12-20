@@ -9,7 +9,7 @@
 <div class="stats" id="stats"></div><nav id="nav" aria-label="Vistas"></nav><section id="view" class="panel"></section>
 <footer>Clasificación orientativa por rendimiento observado. El piloto, el peso, la pista y el mantenimiento influyen en los tiempos. El número de dorsal debe corresponder al kart físico.</footer></main>
 <script src="./engine.js"></script><script>
-const $=id=>document.getElementById(id);let state={circuit:'lucas',days:0,source:'real',tab:'Ranking',sort:'score',expanded:null,circuits:[],dashboard:null};let busy=false;
+const $=id=>document.getElementById(id);let state={circuit:'lucas',days:0,source:'real',tab:'Ranking',sort:'best',expanded:null,circuits:[],dashboard:null};let busy=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>v==null?'—':(v/1000).toFixed(3);
 const badge=r=>'<span class="badge '+({Cohete:'purple','Rápido':'green','Medio':'yellow','Lento':'red','Muy lento':'red'}[r.status]||'')+'">'+esc(r.status)+'</span>';
@@ -19,14 +19,14 @@ function tr(c){return '<tr>'+c.map(x=>'<td>'+x+'</td>').join('')+'</tr>'}
 function empty(t){return '<div class="empty">'+esc(t)+'</div>'}
 function render(){
  let d=state.dashboard;if(!d)return;let r=d.ranking, c=state.circuits.find(x=>x.id===state.circuit);
+ let sorted=[...r].sort((a,b)=>a[state.sort]-b[state.sort]||a.best-b.best||a.avg-b.avg);
  $('headStatus').textContent=c?.state||'Sin datos';$('banner').hidden=state.source!=='demo';$('sim').hidden=state.source!=='demo';$('sim').textContent=d.simulation?'Detener simulación':'Iniciar simulación';
- $('stats').innerHTML=[['Karts registrados',r.length],['Vueltas registradas',d.laps],['Mejor vuelta',r.length?fmt(Math.min(...r.map(x=>x.best)))+' s':'—'],['Kart líder',r.find(x=>x.score!==null)?'#'+esc(r.find(x=>x.score!==null).kart):'—']].map(([l,v])=>'<div class="card"><div class="stat">'+l+'</div><div class="num">'+v+'</div></div>').join('');
+ $('stats').innerHTML=[['Karts registrados',r.length],['Vueltas registradas',d.laps],['Mejor vuelta',r.length?fmt(Math.min(...r.map(x=>x.best)))+' s':'—'],['Kart líder',sorted.length?'#'+esc(sorted[0].kart):'—']].map(([l,v])=>'<div class="card"><div class="stat">'+l+'</div><div class="num">'+v+'</div></div>').join('');
  $('nav').innerHTML=tabs.map(t=>'<button class="'+(state.tab===t?'active':'')+'" data-tab="'+t+'">'+t+'</button>').join('');
  let html='';
  if(state.tab==='Ranking'){
- let sorted=[...r].sort((a,b)=>state.sort==='score'?(a.score===null)-(b.score===null)||(b.score??0)-(a.score??0)||a.top5-b.top5:a[state.sort]-b[state.sort]);
- html='<div class="panelhead"><h2>Clasificación avanzada</h2><div class="spacer"></div><select id="sort" aria-label="Ordenar"><option value="score">Puntuación</option><option value="best">Mejor vuelta</option><option value="top5">Media Top 5</option><option value="avg">Media válida</option></select></div>';
- html+=sorted.length?table(['Pos','Kart','Estado','Mejor (s)','Top 5 (s)','Media (s)','Vueltas','Puntos','Confianza','Detalle'],sorted.flatMap((x,i)=>[tr([i+1,'<strong>#'+esc(x.kart)+'</strong>',badge(x),fmt(x.best),fmt(x.top5),fmt(x.avg),x.valid+'/'+x.laps,x.score??'—',x.confidence,'<button data-detail="'+esc(x.kart)+'">'+(state.expanded===x.kart?'Ocultar':'Ver')+'</button>']),...(state.expanded===x.kart?['<tr class="detail"><td colspan="10">Pilotos: '+x.drivers+' · Tandas observadas: '+x.sessions+' · Desviación: '+fmt(x.spread)+' s · Vueltas excluidas: '+(x.laps-x.valid)+'</td></tr>']:[])])):empty(state.source==='real'?'Esperando vueltas reales verificables de Apex Timing.':'Inicia el simulador para generar vueltas ficticias.');
+ html='<div class="panelhead"><h2>Clasificación avanzada</h2><div class="spacer"></div><select id="sort" aria-label="Ordenar"><option value="best">Mejor vuelta</option><option value="avg">Mejor media</option></select></div>';
+ html+=sorted.length?table(['Pos','Kart','Estado','Mejor (s)','Top 5 (s)','Vueltas','Puntos','Confianza','Detalle'],sorted.flatMap((x,i)=>[tr([i+1,'<strong>#'+esc(x.kart)+'</strong>',badge(x),fmt(x.best),fmt(x.top5),x.valid+'/'+x.laps,x.score??'—',x.confidence,'<button data-detail="'+esc(x.kart)+'">'+(state.expanded===x.kart?'Ocultar':'Ver')+'</button>']),...(state.expanded===x.kart?['<tr class="detail"><td colspan="9">Pilotos: '+x.drivers+' · Tandas observadas: '+x.sessions+' · Desviación: '+fmt(x.spread)+' s · Vueltas excluidas: '+(x.laps-x.valid)+'</td></tr>']:[])])):empty(state.source==='real'?'Esperando vueltas reales verificables de Apex Timing.':'Inicia el simulador para generar vueltas ficticias.');
  }else{
  html='<h2>Monitor de circuitos · recopilación real</h2><div class="circuits">'+state.circuits.map(c=>'<div class="card"><h2>'+esc(c.name)+'</h2><span class="badge '+(c.state==='Recibiendo datos'?'green':c.state==='Sin conexión'?'red':'yellow')+'">'+esc(c.state)+'</span><div class="line"><span class="muted">Vueltas últimas 24 h</span><strong>'+c.laps_24h+'</strong></div><div class="line"><span class="muted">Último mensaje</span><span>'+esc(c.last_message?new Date(c.last_message).toLocaleString('es-ES'):'—')+'</span></div><p class="muted">'+esc(c.error||'')+'</p><a href="'+esc(c.url)+'" target="_blank" rel="noopener">Timing oficial ↗</a></div>').join('')+'</div>';
  }
