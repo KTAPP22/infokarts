@@ -2,7 +2,7 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
 :root{color-scheme:dark;--bg:#10141a;--surface:#202630;--gold:#ffcf32;--gold-light:#ffe280;--muted:#aeb9c8;--edge:#414b58;--depth:0 12px 25px #05080c66,0 3px 0 #090b10,inset 0 1px 0 #ffffff0d;font-family:'DM Sans',system-ui,sans-serif;color:#f3f5f8;background:var(--bg);font-synthesis:none}
 *{box-sizing:border-box}body{margin:0;min-width:0;background:radial-gradient(ellipse at 86% 0%,#39301b 0%,transparent 34%),radial-gradient(ellipse at 8% 95%,#1b2b39 0%,transparent 45%),var(--bg);background-attachment:fixed;font-size:14px}
-[hidden]{display:none!important}button,select{font:inherit;color:inherit;min-height:40px;border:1px solid #536071;border-radius:9px;padding:10px 14px;background:linear-gradient(155deg,#36404d,#232a34);box-shadow:0 2px 0 #10151c,inset 0 1px 0 #ffffff16;font-weight:650}button{cursor:pointer;transition:filter .15s,background .15s,transform .15s}button:hover{filter:brightness(1.15);border-color:#b08a34}button:active{transform:translateY(1px)}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}select{background:#131922;box-shadow:inset 0 2px 6px #0005;font-weight:600;max-width:100%}select option{background:#1b222c}
+[hidden]{display:none!important}button,select{font:inherit;color:inherit;min-height:40px;border:1px solid #536071;border-radius:9px;padding:10px 14px;background:linear-gradient(155deg,#36404d,#232a34);box-shadow:0 2px 0 #10151c,inset 0 1px 0 #ffffff16;font-weight:650}button:disabled,select:disabled{opacity:.55;cursor:wait}button{cursor:pointer;transition:filter .15s,background .15s,transform .15s}button:hover{filter:brightness(1.15);border-color:#b08a34}button:active{transform:translateY(1px)}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:3px}select{background:#131922;box-shadow:inset 0 2px 6px #0005;font-weight:600;max-width:100%}select option{background:#1b222c}
 .app-shell{min-height:100dvh;display:grid;grid-template-columns:230px minmax(0,1fr)}
 .sidebar{position:sticky;top:0;align-self:start;height:100dvh;display:flex;flex-direction:column;padding:26px 18px;background:linear-gradient(155deg,#272d36,#171c24 54%,#12161c);border-right:1px solid #414a55;box-shadow:8px 0 28px #03060a35;z-index:5}
 .brand{display:flex;align-items:center;gap:11px;padding:0 4px 25px;border-bottom:1px solid #ffffff12;min-width:0}.mark{flex:0 0 43px;height:43px;display:grid;place-items:center;border-radius:10px;background:linear-gradient(145deg,#fff1ad,#ffd23f 45%,#bd8310);border:1px solid #ffe27d;color:#18160c;font:700 29px/1 'Space Grotesk',sans-serif;box-shadow:0 3px 0 #71520f,0 6px 12px #0008,inset 0 1px 0 #fff8;letter-spacing:-.08em}.brand-wordmark{font:700 15px/1.05 'Space Grotesk',system-ui,sans-serif;letter-spacing:.015em}.brand-wordmark b{display:block;color:var(--gold);font-size:15px;margin-top:3px;letter-spacing:.035em}
@@ -25,14 +25,14 @@ table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeri
 @media(max-width:360px){.sidebar{justify-content:center}.brand{margin-right:auto}nav{justify-content:stretch;flex:1 1 100%}nav button{flex:1;justify-content:center}.topbar h1{font-size:20px}.panelhead .spacer{display:none}.panelhead select{width:100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
-<div class="app-shell"><aside class="sidebar"><div class="brand"><div class="mark" aria-hidden="true">K</div><div class="brand-wordmark">KART<b>ANALYTICS</b></div></div><nav id="nav" aria-label="Vistas"></nav><div class="sidebar-bottom"><strong>Recopilación local</strong>4 circuitos · Apex Timing</div></aside>
+<div class="app-shell"><aside class="sidebar"><div class="brand"><div class="mark" aria-hidden="true">K</div><div class="brand-wordmark">KART<b>ANALYTICS</b></div></div><nav id="nav" aria-label="Vistas"></nav><div class="sidebar-bottom"><strong>Recopilación local</strong>6 circuitos · Apex Timing</div></aside>
 <main><header class="topbar"><div><div class="eyebrow">KARTING 4T · ANÁLISIS</div><h1>Rendimiento de la flota</h1></div><div class="status">ESTADO DE CONEXIÓN<strong id="headStatus" aria-live="polite">Consultando</strong></div></header><div class="content"><section class="control-panel" aria-label="Circuito y recopilación">
 <div class="toolbar"><div><label for="circuit">Circuito</label><select id="circuit"></select></div><div><label for="source">Fuente de datos</label><select id="source"><option value="real">Apex Timing · real</option><option value="demo">Simulación · ficticia</option></select></div><div class="spacer"></div><button id="sim" hidden class="primary">Iniciar simulación</button></div>
-<p class="muted local-note" id="localNotice"><span>Registro local en este navegador. Mantén esta pestaña abierta y visible para recibir vueltas.</span><button id="collectToggle" type="button" class="primary">Iniciar captura real</button></p></section><div id="banner" class="banner" hidden>SIMULACIÓN · Todos los tiempos de esta vista son ficticios. La captura real, si está activada, continúa por separado.</div><div id="error" role="alert"></div>
+<p class="muted local-note" id="localNotice"><span>Se guardan automáticamente las vueltas del circuito seleccionado en este navegador. Al detener la captura, espera la confirmación antes de cerrar.</span><button id="collectToggle" type="button" class="primary">Iniciar captura real</button></p></section><div id="banner" class="banner" hidden>SIMULACIÓN · Todos los tiempos de esta vista son ficticios. La captura real, si está activada, continúa por separado.</div><div id="error" role="alert"></div>
 <div class="stats" id="stats"></div><section id="view" class="panel"></section>
 <footer>Clasificación orientativa por rendimiento observado. El piloto, el peso, la pista y el mantenimiento influyen en los tiempos. El número de dorsal debe corresponder al kart físico.</footer></div></main></div>
-<script src="./engine.js"></script><script>
-const $=id=>document.getElementById(id);let state={circuit:'lucas',days:0,source:'real',tab:'Ranking',sort:'best',expanded:null,circuits:[],dashboard:null};let busy=false;
+<script src="./engine.js?v=3"></script><script>
+const $=id=>document.getElementById(id);const initialCircuit=(()=>{try{const id=localStorage.getItem('kart-selected-circuit');return CIRCUITS.some(c=>c.id===id)?id:'lucas'}catch{return 'lucas'}})();let state={circuit:initialCircuit,days:0,source:'real',tab:'Ranking',sort:'best',expanded:null,circuits:[],dashboard:null};let busy=false,changingCapture=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>v==null?'—':(v/1000).toFixed(3);
 const badge=r=>'<span class="badge '+({Cohete:'purple','Rápido':'green','Medio':'yellow','Lento':'red','Muy lento':'red'}[r.status]||'')+'">'+esc(r.status)+'</span>';
@@ -43,7 +43,7 @@ function empty(t){return '<div class="empty">'+esc(t)+'</div>'}
 function render(){
  let d=state.dashboard;if(!d)return;let r=d.ranking, c=state.circuits.find(x=>x.id===state.circuit);
  let sorted=[...r].sort((a,b)=>a[state.sort]-b[state.sort]||a.best-b.best||a.avg-b.avg);
- $('headStatus').textContent=c?.state||'Sin datos';$('banner').hidden=state.source!=='demo';$('sim').hidden=state.source!=='demo';$('sim').textContent=d.simulation?'Detener simulación':'Iniciar simulación';
+ $('headStatus').textContent=changingCapture?'Guardando…':c?.state||'Sin datos';if(!changingCapture)$('collectToggle').textContent=captureActive(state.circuit)?'Detener captura real':'Iniciar captura real';$('banner').hidden=state.source!=='demo';$('sim').hidden=state.source!=='demo';$('sim').textContent=d.simulation?'Detener simulación':'Iniciar simulación';
  $('stats').innerHTML=[['Karts registrados',r.length],['Vueltas registradas',d.laps],['Mejor vuelta',r.length?fmt(Math.min(...r.map(x=>x.best)))+' s':'—'],['Kart líder',sorted.length?'#'+esc(sorted[0].kart):'—']].map(([l,v])=>'<div class="card"><div class="stat">'+l+'</div><div class="num">'+v+'</div></div>').join('');
  $('nav').innerHTML=tabs.map(t=>'<button class="'+(state.tab===t?'active':'')+'" aria-current="'+(state.tab===t?'page':'false')+'" data-tab="'+t+'">'+t+'</button>').join('');
  let html='';
@@ -53,11 +53,36 @@ function render(){
  $('view').innerHTML=html;if($('sort'))$('sort').value=state.sort;
 }
 async function refresh(){if(busy)return;busy=true;const query=new URLSearchParams({circuit:state.circuit,source:state.source,days:state.days});try{const [cs,d]=await Promise.all([localFetch('/api/circuits'),localFetch('/api/dashboard?'+query)]);if(!cs.ok||!d.ok)throw Error('Error del servidor');state.circuits=await cs.json();const data=await d.json();if(query.get('circuit')!==state.circuit||query.get('source')!==state.source||query.get('days')!==String(state.days))return;state.dashboard=data;if(!$('circuit').options.length){$('circuit').innerHTML=state.circuits.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');$('circuit').value=state.circuit}$('error').textContent='';render()}catch(e){$('error').textContent='No se pudo actualizar: '+e.message}finally{busy=false}}
-$('circuit').onchange=e=>{state.circuit=e.target.value;state.expanded=null;state.dashboard=null;$('view').innerHTML=empty('Cargando circuito…');$('stats').innerHTML='';refresh()};$('source').onchange=e=>{state.source=e.target.value;state.expanded=null;state.dashboard=null;$('view').innerHTML=empty('Cargando fuente…');$('stats').innerHTML='';$('banner').hidden=state.source!=='demo';refresh()};
+function captureControls(working){
+ changingCapture=working;$('collectToggle').disabled=working;$('circuit').disabled=working;$('sim').disabled=working;$('source').disabled=working;
+ if(working){$('headStatus').textContent='Guardando…';$('collectToggle').textContent='Guardando…'}
+}
+$('circuit').onchange=async e=>{
+ const previous=state.circuit,next=e.target.value,wasCapturing=captureActive(previous);
+ captureControls(true);
+ try{
+  await stopDemoCapture(previous);
+  if(wasCapturing)await selectCapture(next);
+  state.circuit=next;try{localStorage.setItem('kart-selected-circuit',next)}catch{}
+  state.expanded=null;state.dashboard=null;$('view').innerHTML=empty('Cargando circuito…');$('stats').innerHTML='';
+ }catch(err){$('error').textContent=err.message;$('circuit').value=state.circuit}
+ finally{captureControls(false);$('collectToggle').textContent=captureActive(state.circuit)?'Detener captura real':'Iniciar captura real';refresh()}
+};
+$('source').onchange=e=>{state.source=e.target.value;state.expanded=null;state.dashboard=null;$('view').innerHTML=empty('Cargando fuente…');$('stats').innerHTML='';$('banner').hidden=state.source!=='demo';refresh()};
 $('nav').onclick=e=>{if(e.target.dataset.tab){state.tab=e.target.dataset.tab;render()}};
 $('view').onclick=e=>{if(e.target.dataset.detail){state.expanded=state.expanded===e.target.dataset.detail?null:e.target.dataset.detail;render()}};
 $('view').onchange=e=>{if(e.target.id==='sort')state.sort=e.target.value;render()};
 $('sim').onclick=async()=>{if(!state.dashboard)return;try{const response=await localFetch('/api/simulation/'+state.circuit+'/'+(state.dashboard.simulation?'stop':'start'),{method:'POST',headers:{'X-Kart-Request':'1'}});if(!response.ok)throw Error('No se pudo cambiar el simulador');refresh()}catch(e){$('error').textContent=e.message}};
-$('collectToggle').onclick=()=>{const enabled=toggleCollection();$('collectToggle').textContent=enabled?'Detener captura real':'Iniciar captura real';refresh()};
+$('collectToggle').onclick=async()=>{
+ if(changingCapture)return;
+ const stopping=captureActive(state.circuit);
+ if(!stopping)requestPersistentStorage();
+ captureControls(true);
+ try{
+  await selectCapture(stopping?null:state.circuit);
+  if(stopping)$('headStatus').textContent='Captura detenida · datos guardados';
+ }catch(e){$('error').textContent=e.message}
+ finally{captureControls(false);$('collectToggle').textContent=captureActive(state.circuit)?'Detener captura real':'Iniciar captura real';refresh()}
+};
 refresh();setInterval(refresh,3000);
 </script></body></html>
