@@ -26,3 +26,17 @@ En un servidor Linux propio o una VM que esté siempre activa (gratuita si dispo
 - La interfaz es responsive y tiene manifest básico; instalación PWA completa y sincronización remota requieren HTTPS e iconos/service worker en una versión posterior.
 ## Pruebas
 `python -m unittest discover -s tests -v`
+
+## Despliegue en Railway (plan Free)
+1. Conectar GitHub y seleccionar `KTAPP22/infokarts`, rama `main`, usando el Dockerfile existente.
+2. **Antes de publicar**, agregar un volumen persistente montado en `/data` y estas variables:
+   - `KART_DB=/data/kart.db`
+   - `PORT=8000`
+   - `KART_USERNAME=kart`
+   - `KART_PASSWORD`: contraseña propia de al menos 16 caracteres, guardada solo como variable de Railway.
+   - `RAILWAY_RUN_UID=0` (Railway monta el volumen como root; necesario para escritura en este contenedor).
+   - `COLLECTOR_ENABLED=1` solo tras confirmar autorización de uso del timing.
+3. En Settings, configurar una réplica, healthcheck `/health`, y política On Failure. Generar dominio HTTPS apuntando al puerto 8000. Acceder con usuario y contraseña; no compartirlos públicamente.
+4. Verificar `/health` y el monitor de circuitos. Reiniciar y comprobar que el historial sigue disponible. El programa comprueba que existe el volumen montado y que se ha configurado contraseña al arrancar en Railway.
+5. Supervisar uso y almacenamiento: Free dispone de créditos mensuales y puede suspender servicios cuando se agoten. El servicio puede dormir si no hay tráfico saliente. No es una garantía de ejecución continua. No activar un plan de pago sin autorización.
+6. No existe aún alojamiento activo. El dominio lo asignará Railway tras el despliegue. Los datos demo permanecen separados.
