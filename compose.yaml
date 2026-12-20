@@ -1,0 +1,10 @@
+services:
+  kart-analytics:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - kart_data:/data
+volumes:
+  kart_data:

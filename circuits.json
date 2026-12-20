@@ -1,0 +1,6 @@
+[
+ {"id":"lucas","name":"Kartódromo Lucas Guerrero","province":"Valencia","url":"https://live.apex-timing.com/kartodromo-lucas-guerrero/","port":9953},
+ {"id":"campillos","name":"Kart Center Campillos","province":"Málaga","url":"https://www.apex-timing.com/live-timing/kartcenter-campillos/","port":9373},
+ {"id":"vendrell","name":"Karting Vendrell","province":"Tarragona","url":"https://live.apex-timing.com/karting-vendrell/","port":10763},
+ {"id":"zuera","name":"Circuito Internacional de Zuera","province":"Zaragoza","url":"https://live.apex-timing.com/circuito-internacional-zuera/","port":6943}
+]
