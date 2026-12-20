@@ -24,14 +24,15 @@ table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeri
 @media(max-width:740px){.app-shell{display:block}.sidebar{position:relative;height:auto;padding:12px 14px 10px;gap:12px;border-right:0;border-bottom:1px solid #46515d;display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}.brand{border:0;padding:0;gap:8px}.mark{flex-basis:34px;height:34px;font-size:23px;border-radius:8px}.brand-wordmark,.brand-wordmark b{font-size:12px}.sidebar-bottom{display:none}nav{flex-direction:row;gap:6px;margin:0;flex:1 1 auto;justify-content:flex-end}nav button{font-size:12px;min-height:37px;padding:8px 12px}nav button::before{width:6px;height:6px}.topbar{min-height:80px;padding:16px 14px;gap:10px}.topbar h1{font-size:23px}.status{padding:7px 9px;font-size:9px;max-width:42%}.status strong{font-size:10px}.content{padding:16px 12px 24px}.control-panel{padding:13px}.toolbar{gap:10px}.toolbar>div:not(.spacer){flex:1 1 140px}.toolbar #sim{width:100%}.local-note{font-size:11px;align-items:stretch;flex-direction:column;gap:10px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:15px 0;gap:10px}.stats .card{min-height:91px;padding:13px}.num{font-size:26px}.panel{padding:13px}.panelhead{gap:9px}.panelhead h2{font-size:17px}.panelhead select{min-width:0}.circuits{grid-template-columns:1fr}th,td{padding:11px 9px}footer{font-size:10px}}
 @media(max-width:360px){.sidebar{justify-content:center}.brand{margin-right:auto}nav{justify-content:stretch;flex:1 1 100%}nav button{flex:1;justify-content:center}.topbar h1{font-size:20px}.panelhead .spacer{display:none}.panelhead select{width:100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.danger{color:#ffb1b8;border-color:#82434a;background:linear-gradient(155deg,#462b31,#2b2027)}.danger:hover{border-color:#f58d98;color:#ffe0e4}.status #sessionStatus{color:#c6d0dc;line-height:1.35;max-width:230px;font-size:11px}@media(max-width:740px){.status #sessionStatus{font-size:10px}.toolbar #clearData{flex:1 1 auto}}
 </style></head><body>
 <div class="app-shell"><aside class="sidebar"><div class="brand"><div class="mark" aria-hidden="true">K</div><div class="brand-wordmark">KART<b>ANALYTICS</b></div></div><nav id="nav" aria-label="Vistas"></nav><div class="sidebar-bottom"><strong>Recopilación local</strong>6 circuitos · Apex Timing</div></aside>
-<main><header class="topbar"><div><div class="eyebrow">KARTING 4T · ANÁLISIS</div><h1>Rendimiento de la flota</h1></div><div class="status">ESTADO DE CONEXIÓN<strong id="headStatus" aria-live="polite">Consultando</strong></div></header><div class="content"><section class="control-panel" aria-label="Circuito y recopilación">
-<div class="toolbar"><div><label for="circuit">Circuito</label><select id="circuit"></select></div><div><label for="source">Fuente de datos</label><select id="source"><option value="real">Apex Timing · real</option><option value="demo">Simulación · ficticia</option></select></div><div class="spacer"></div><button id="sim" hidden class="primary">Iniciar simulación</button></div>
+<main><header class="topbar"><div><div class="eyebrow">KARTING 4T · ANÁLISIS</div><h1>Rendimiento de la flota</h1></div><div class="status">ESTADO DE CONEXIÓN<strong id="headStatus" aria-live="polite">Consultando</strong><span id="sessionStatus" aria-live="polite">Sin señal de tanda</span></div></header><div class="content"><section class="control-panel" aria-label="Circuito y recopilación">
+<div class="toolbar"><div><label for="circuit">Circuito</label><select id="circuit"></select></div><div><label for="source">Fuente de datos</label><select id="source"><option value="real">Apex Timing · real</option><option value="demo">Simulación · ficticia</option></select></div><div class="spacer"></div><button id="clearData" type="button" class="danger">Borrar datos</button><button id="sim" hidden class="primary">Iniciar simulación</button></div>
 <p class="muted local-note" id="localNotice"><span>Se guardan automáticamente las vueltas del circuito seleccionado en este navegador. Al detener la captura, espera la confirmación antes de cerrar.</span><button id="collectToggle" type="button" class="primary">Iniciar captura real</button></p></section><div id="banner" class="banner" hidden>SIMULACIÓN · Todos los tiempos de esta vista son ficticios. La captura real, si está activada, continúa por separado.</div><div id="error" role="alert"></div>
 <div class="stats" id="stats"></div><section id="view" class="panel"></section>
 <footer>Clasificación orientativa por rendimiento observado. El piloto, el peso, la pista y el mantenimiento influyen en los tiempos. El número de dorsal debe corresponder al kart físico.</footer></div></main></div>
-<script src="./engine.js?v=3"></script><script>
+<script src="./engine.js?v=4"></script><script>
 const $=id=>document.getElementById(id);const initialCircuit=(()=>{try{const id=localStorage.getItem('kart-selected-circuit');return CIRCUITS.some(c=>c.id===id)?id:'lucas'}catch{return 'lucas'}})();let state={circuit:initialCircuit,days:0,source:'real',tab:'Ranking',sort:'best',expanded:null,circuits:[],dashboard:null};let busy=false,changingCapture=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>v==null?'—':(v/1000).toFixed(3);
@@ -43,7 +44,7 @@ function empty(t){return '<div class="empty">'+esc(t)+'</div>'}
 function render(){
  let d=state.dashboard;if(!d)return;let r=d.ranking, c=state.circuits.find(x=>x.id===state.circuit);
  let sorted=[...r].sort((a,b)=>a[state.sort]-b[state.sort]||a.best-b.best||a.avg-b.avg);
- $('headStatus').textContent=changingCapture?'Guardando…':c?.state||'Sin datos';if(!changingCapture)$('collectToggle').textContent=captureActive(state.circuit)?'Detener captura real':'Iniciar captura real';$('banner').hidden=state.source!=='demo';$('sim').hidden=state.source!=='demo';$('sim').textContent=d.simulation?'Detener simulación':'Iniciar simulación';
+ $('headStatus').textContent=changingCapture?'Guardando…':c?.state||'Sin datos';$('sessionStatus').textContent=c?.sessionStatus||'Sin señal de tanda';if(!changingCapture)$('collectToggle').textContent=captureActive(state.circuit)?'Detener captura real':'Iniciar captura real';$('banner').hidden=state.source!=='demo';$('sim').hidden=state.source!=='demo';$('sim').textContent=d.simulation?'Detener simulación':'Iniciar simulación';
  $('stats').innerHTML=[['Karts registrados',r.length],['Vueltas registradas',d.laps],['Mejor vuelta',r.length?fmt(Math.min(...r.map(x=>x.best)))+' s':'—'],['Kart líder',sorted.length?'#'+esc(sorted[0].kart):'—']].map(([l,v])=>'<div class="card"><div class="stat">'+l+'</div><div class="num">'+v+'</div></div>').join('');
  $('nav').innerHTML=tabs.map(t=>'<button class="'+(state.tab===t?'active':'')+'" aria-current="'+(state.tab===t?'page':'false')+'" data-tab="'+t+'">'+t+'</button>').join('');
  let html='';
@@ -52,9 +53,9 @@ function render(){
 
  $('view').innerHTML=html;if($('sort'))$('sort').value=state.sort;
 }
-async function refresh(){if(busy)return;busy=true;const query=new URLSearchParams({circuit:state.circuit,source:state.source,days:state.days});try{const [cs,d]=await Promise.all([localFetch('/api/circuits'),localFetch('/api/dashboard?'+query)]);if(!cs.ok||!d.ok)throw Error('Error del servidor');state.circuits=await cs.json();const data=await d.json();if(query.get('circuit')!==state.circuit||query.get('source')!==state.source||query.get('days')!==String(state.days))return;state.dashboard=data;if(!$('circuit').options.length){$('circuit').innerHTML=state.circuits.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');$('circuit').value=state.circuit}$('error').textContent='';render()}catch(e){$('error').textContent='No se pudo actualizar: '+e.message}finally{busy=false}}
+async function refresh(){if(busy||changingCapture)return;busy=true;const query=new URLSearchParams({circuit:state.circuit,source:state.source,days:state.days});try{const [cs,d]=await Promise.all([localFetch('/api/circuits'),localFetch('/api/dashboard?'+query)]);if(!cs.ok||!d.ok)throw Error('Error del servidor');state.circuits=await cs.json();const data=await d.json();if(changingCapture||query.get('circuit')!==state.circuit||query.get('source')!==state.source||query.get('days')!==String(state.days))return;state.dashboard=data;if(!$('circuit').options.length){$('circuit').innerHTML=state.circuits.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');$('circuit').value=state.circuit}$('error').textContent='';render()}catch(e){$('error').textContent='No se pudo actualizar: '+e.message}finally{busy=false}}
 function captureControls(working){
- changingCapture=working;$('collectToggle').disabled=working;$('circuit').disabled=working;$('sim').disabled=working;$('source').disabled=working;
+ changingCapture=working;$('collectToggle').disabled=working;$('circuit').disabled=working;$('sim').disabled=working;$('source').disabled=working;$('clearData').disabled=working;
  if(working){$('headStatus').textContent='Guardando…';$('collectToggle').textContent='Guardando…'}
 }
 $('circuit').onchange=async e=>{
@@ -72,7 +73,19 @@ $('source').onchange=e=>{state.source=e.target.value;state.expanded=null;state.d
 $('nav').onclick=e=>{if(e.target.dataset.tab){state.tab=e.target.dataset.tab;render()}};
 $('view').onclick=e=>{if(e.target.dataset.detail){state.expanded=state.expanded===e.target.dataset.detail?null:e.target.dataset.detail;render()}};
 $('view').onchange=e=>{if(e.target.id==='sort')state.sort=e.target.value;render()};
-$('sim').onclick=async()=>{if(!state.dashboard)return;try{const response=await localFetch('/api/simulation/'+state.circuit+'/'+(state.dashboard.simulation?'stop':'start'),{method:'POST',headers:{'X-Kart-Request':'1'}});if(!response.ok)throw Error('No se pudo cambiar el simulador');refresh()}catch(e){$('error').textContent=e.message}};
+$('sim').onclick=async()=>{if(!state.dashboard||changingCapture)return;captureControls(true);try{const response=await localFetch('/api/simulation/'+state.circuit+'/'+(state.dashboard.simulation?'stop':'start'),{method:'POST',headers:{'X-Kart-Request':'1'}});if(!response.ok)throw Error('No se pudo cambiar el simulador')}catch(e){$('error').textContent=e.message}finally{captureControls(false);refresh()}};
+$('clearData').onclick=async()=>{
+ if(changingCapture)return;
+ const circuit=state.circuit,source=state.source,name=CIRCUITS.find(c=>c.id===circuit)?.name||circuit;
+ const label=source==='real'?'reales':'simulados';
+ if(!window.confirm('¿Borrar definitivamente todos los tiempos '+label+' de '+name+'? No se borrarán los demás circuitos ni la otra fuente. Se detendrá la recopilación de estos datos.'))return;
+ captureControls(true);
+ try{
+  await clearLocalData(circuit,source);
+  state.expanded=null;state.dashboard=null;$('stats').innerHTML='';$('view').innerHTML=empty('Datos borrados. Puedes iniciar una nueva recopilación.');
+ }catch(e){$('error').textContent='No se pudieron borrar los datos: '+e.message}
+ finally{captureControls(false);$('collectToggle').textContent=captureActive(state.circuit)?'Detener captura real':'Iniciar captura real';refresh()}
+};
 $('collectToggle').onclick=async()=>{
  if(changingCapture)return;
  const stopping=captureActive(state.circuit);

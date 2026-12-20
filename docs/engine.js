@@ -9,7 +9,7 @@ const CIRCUITS=[
 {id:'henakart',name:'Henakart',url:'https://www.apex-timing.com/live-timing/HENAKART/index.html',port:9980}];
 const now=()=>Date.now()/1000;
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
-const status=Object.fromEntries(CIRCUITS.map(c=>[c.id,{state:'Captura detenida',error:'',last_message:null,last_data:null}]));
+const status=Object.fromEntries(CIRCUITS.map(c=>[c.id,{state:'Captura detenida',error:'',last_message:null,last_data:null,sessionStatus:'Sin señal de tanda'}]));
 const demo=Object.fromEntries(CIRCUITS.map(c=>[c.id,{active:false,session:'',lap:0}]));
 const connections=new Map();
 let collection=null;
@@ -38,17 +38,37 @@ async function countFor(circuit,source,days){
   const db=await dbPromise;const range=IDBKeyRange.bound([circuit,source,now()-days*86400],[circuit,source,Number.MAX_SAFE_INTEGER]);
   return request(db.transaction('laps').objectStore('laps').index('byPeriod').count(range));
 }
+// Each lap is committed independently; session boundaries never delete earlier laps.
 async function observe(circuit,r,baseline=false){
-  const db=await dbPromise;
-  const tx=db.transaction(['cursor','laps'],'readwrite'),finished=done(tx),cursors=tx.objectStore('cursor'),laps=tx.objectStore('laps');
-  const previous=await request(cursors.get([circuit,r.kart]));
-  const reset=previous&&r.count<previous.count;
-  const session=!previous||reset?uid():previous.session;
-  if(!baseline&&previous&&!reset&&r.count>previous.count){
-    laps.put({circuit,source:'real',session,kart:r.kart,lap:r.count,ms:r.ms,driver:r.driver,ts:now()});
-  }
-  cursors.put({...r,circuit,session,ts:now()});
-  await finished;
+ const db=await dbPromise;
+ const tx=db.transaction(['cursor','laps'],'readwrite'),finished=done(tx),cursors=tx.objectStore('cursor'),laps=tx.objectStore('laps');
+ const previous=await request(cursors.get([circuit,r.kart]));
+ const reset=!!previous&&r.count<previous.count;
+ const fresh=!!r.epoch&&r.epoch!==previous?.epoch;
+ // An unchanged row just after a flag is still the previous snapshot, not a new lap.
+ if(fresh&&previous&&r.count!==0&&r.count===previous.count&&r.ms===previous.ms){await finished;return}
+ const epoch=r.epoch||(!reset?previous?.epoch:null)||null;
+ const session=fresh?r.epoch:!previous||reset?uid():previous.session;
+ const valid=Number.isFinite(r.ms)&&r.count>0;
+ const newFirst=(fresh||reset)&&r.count===1&&(!baseline||fresh);
+ const advanced=previous&&!fresh&&!reset&&!baseline&&r.count>previous.count;
+ if(valid&&(advanced||newFirst)){
+  laps.put({circuit,source:'real',session,kart:r.kart,lap:r.count,ms:r.ms,driver:r.driver,ts:now()});
+ }
+ cursors.put({...r,circuit,session,epoch,ts:now()});
+ await finished;
+}
+async function clearLocalData(circuit,source){
+ if(!CIRCUITS.some(c=>c.id===circuit)||!['real','demo'].includes(source))throw Error('Selección no válida');
+ if(source==='real'&&captureActive(circuit))await selectCapture(null);
+ if(source==='demo')await stopDemoCapture(circuit);
+ const db=await dbPromise,stores=source==='real'?['laps','cursor']:['laps'];
+ const tx=db.transaction(stores,'readwrite'),finished=done(tx);
+ const del=req=>{req.onsuccess=()=>{const cursor=req.result;if(cursor){cursor.delete();cursor.continue()}}};
+ del(tx.objectStore('laps').index('byPeriod').openCursor(IDBKeyRange.bound([circuit,source,0],[circuit,source,Number.MAX_SAFE_INTEGER])));
+ if(source==='real')del(tx.objectStore('cursor').openCursor(IDBKeyRange.bound([circuit],[circuit,[]])));
+ await finished;
+ if(source==='real')Object.assign(status[circuit],{state:'Captura detenida · datos borrados',sessionStatus:'Sin señal de tanda',last_message:null,last_data:null,error:''});
 }
 async function realTiming(circuit){
   const db=await dbPromise;const all=await request(db.transaction('cursor').objectStore('cursor').getAll());
@@ -80,15 +100,30 @@ function rank(rows){
 }
 function lapMs(s){let m=String(s).trim().match(/^(?:(\d+):)?(\d{1,3})[.,](\d{3})$/);if(!m)return null;let t=(Number(m[1]||0)*60+Number(m[2]))*1000+Number(m[3]);return t>=10000&&t<=600000?t:null}
 class Decoder{
- constructor(){this.mapping={};this.rows=new Map();this.pending=new Map()}
+ constructor(){this.mapping={};this.rows=new Map();this.pending=new Map();this.phase='unknown';this.epoch=null}
+ begin(){this.phase='running';this.epoch=uid();this.pending.clear()}
+ signal(key,style,value){
+  if(key==='init'){
+   if(style==='n'){this.phase='waiting'}
+   else if(this.phase==='waiting'||this.phase==='finished')this.begin();
+  }
+  if(key==='light'){
+   const tokens=style.toLowerCase().split(/\\s+/);
+   if(tokens.includes('lf')||tokens.includes('chequered')||tokens.includes('checkered'))this.phase='finished';
+   else if(tokens.includes('lg')||tokens.includes('green')){if(this.phase==='finished'||this.phase==='waiting')this.begin();else this.phase='running'}
+  }
+ }
+ sessionLabel(){return ({finished:'Bandera de cuadros · tanda finalizada',running:'Tanda en curso',waiting:'Esperando nueva tanda',unknown:'Sin señal de tanda'})[this.phase]}
+
  read(id){const m=this.mapping,r=this.rows.get(id);if(!r||!m.no||!m.tlp||!m.llp)return null;
   const get=k=>String(r[m[k]]||'').trim();const kart=get('no'),count=get('tlp'),ms=lapMs(get('llp'));
-  if(!/^\d{1,5}$/.test(kart)||!/^\d+$/.test(count)||!ms)return null;
-  return {kart:String(Number(kart)),count:Number(count),ms,driver:get('dr'),best:lapMs(get('blp'))}}
+  if(!/^\d{1,5}$/.test(kart)||!/^\d+$/.test(count)||(Number(count)>0&&!ms))return null;
+  return {kart:String(Number(kart)),count:Number(count),ms,driver:get('dr'),best:lapMs(get('blp')),epoch:this.epoch}}
  feed(message){let output=[];
   for(const line of String(message).split(/\r?\n/)){
-   let match=line.match(/^([^|]+)\|([^|]*)\|(.*)$/);if(!match)continue;
-   const [,key,,value]=match;
+   let match=line.match(/^([^|]+)(?:\|([^|]*)(?:\|(.*))?)?$/);if(!match)continue;
+   const [,key,style='',value='']=match;
+   this.signal(key,style,value);
    if(key==='init'){this.rows.clear();this.pending.clear();this.mapping={};continue}
    if(key==='grid'){
     const parsed=new DOMParser().parseFromString('<table>'+value+'</table>','text/html');
@@ -118,12 +153,12 @@ function connect(c,delay=2000){
  const conn={ws:null,retry:null,timeout:null,queue:Promise.resolve()};connections.set(c.id,conn);
  const current=()=>captureActive(c.id)&&connections.get(c.id)===conn;
  const retry=()=>{if(current())connect(c,Math.min(delay*2,120000))};
- status[c.id].state='Conectando';status[c.id].error='';
+ status[c.id].state='Conectando';status[c.id].error='';status[c.id].sessionStatus='Sin señal de tanda';
  const decoder=new Decoder(),seen=new Set();
  let ws;
  try{ws=new WebSocket('wss://live-data.apex-timing.com:'+c.port+'/');conn.ws=ws}
  catch(e){status[c.id].state='Sin conexión';status[c.id].error=e.message;conn.retry=setTimeout(retry,delay);return}
- ws.onopen=()=>{if(!current())return;clearTimeout(conn.timeout);status[c.id].state='Conectado · esperando datos';status[c.id].error='';delay=2000};
+ ws.onopen=()=>{if(!current())return;clearTimeout(conn.timeout);status[c.id].state='Conectado · esperando datos';status[c.id].error='';delay=2000;try{ws.send('init')}catch{}};
  ws.onmessage=e=>{
   if(!current())return;
   status[c.id].last_message=new Date().toISOString();
@@ -131,7 +166,9 @@ function connect(c,delay=2000){
   // Los ya aceptados se guardan aunque se pulse Detener.
   conn.queue=conn.queue.then(async()=>{
     const value=typeof e.data==='string'?e.data:await e.data.text();
-    for(const row of decoder.feed(value)){
+    const rows=decoder.feed(value);
+    if(current())status[c.id].sessionStatus=decoder.sessionLabel();
+    for(const row of rows){
       await observe(c.id,row,!seen.has(row.kart));seen.add(row.kart);
       if(current()){status[c.id].state='Recibiendo datos';status[c.id].last_data=new Date().toISOString()}
     }
