@@ -135,6 +135,9 @@ button,select{background:linear-gradient(155deg,#393939,#262626);border-color:#5
 @media(max-width:900px){.scroll .rank-row,.scroll .rank-row:hover{background:linear-gradient(145deg,#343434,#272727 56%,#202020);border-color:#505050;border-left-color:#e32636;box-shadow:0 3px 0 #131313,0 6px 12px #0003,inset 0 1px 0 #ffffff0c}.scroll .rank-row td{color:#ededed}.scroll .rank-row td:nth-child(4){color:#ff98a1}.scroll .rank-row td:nth-child(n+4):nth-child(-n+7),.scroll .rank-row td:nth-child(8){border-top-color:#505050}.scroll .rank-row td:nth-child(n+4):nth-child(-n+7)::before{color:#c6c6c6}.scroll .detail{border-color:#565656}}
 @media(max-width:740px){.local-note span{border-top-color:#484848}}
 
+#sharePdf{white-space:nowrap;min-height:43px}#sharePdf:disabled{cursor:not-allowed;opacity:.5}
+@media(max-width:740px){#sharePdf{min-height:48px;width:100%}}
+@media(min-width:520px) and (max-width:740px){#sharePdf{grid-column:1/-1}}
 </style></head><body>
 <div class="app-shell">
 <main><header class="topbar"><img class="header-logo" src="./kart-logo-red.webp" width="660" height="440" alt="KART-ANALYTICS"><div class="topbar-title"><div class="eyebrow">KARTING 4T · ANÁLISIS</div><h1>Rendimiento de la flota</h1></div><div class="status">ESTADO DE CONEXIÓN<strong id="headStatus" aria-live="polite">Consultando</strong><span id="sessionStatus" aria-live="polite">Sin señal de tanda</span></div></header><div class="content"><section class="control-panel" aria-label="Circuito y recopilación">
@@ -142,7 +145,7 @@ button,select{background:linear-gradient(155deg,#393939,#262626);border-color:#5
 <p class="muted local-note" id="localNotice"><span>Se guardan automáticamente las vueltas del circuito seleccionado en este navegador. Al detener la captura, espera la confirmación antes de cerrar.</span><button id="collectToggle" type="button" class="primary">Iniciar captura real</button></p></section><div id="banner" class="banner" hidden>SIMULACIÓN · Todos los tiempos de esta vista son ficticios. La captura real, si está activada, continúa por separado.</div><div id="error" role="alert"></div>
 <div class="stats" id="stats"></div><section id="view" class="panel"></section>
 <footer>Clasificación orientativa por rendimiento observado. El piloto, el peso, la pista y el mantenimiento influyen en los tiempos. El número de dorsal debe corresponder al kart físico.</footer></div></main></div>
-<script src="./engine.js?v=5"></script><script>
+<script src="./engine.js?v=5"></script><script src="./ranking-pdf.js?v=1"></script><script>
 const $=id=>document.getElementById(id);const initialCircuit=(()=>{try{const id=localStorage.getItem('kart-selected-circuit');return CIRCUITS.some(c=>c.id===id)?id:'lucas'}catch{return 'lucas'}})();let state={circuit:initialCircuit,days:0,source:'real',sort:'best',expanded:null,circuits:[],dashboard:null};let busy=false,changingCapture=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>v==null?'—':(v/1000).toFixed(3);
@@ -150,20 +153,21 @@ const badge=r=>'<span class="badge '+({Cohete:'purple','Rápido':'green','Medio'
 function table(head,rows){return '<div class="scroll"><table><thead><tr>'+head.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'}
 function tr(c){const labels=['Posición','Kart','Estado','Mejor (s)','Media (s)','Vueltas','Puntos','Detalle'];return '<tr class="rank-row">'+c.map((x,i)=>'<td data-label="'+labels[i]+'">'+x+'</td>').join('')+'</tr>'}
 function empty(t){return '<div class="empty">'+esc(t)+'</div>'}
+const sortRanking=r=>[...r].sort((a,b)=>a[state.sort]-b[state.sort]||a.best-b.best||a.avgAll-b.avgAll);
 function render(){
  let d=state.dashboard;if(!d)return;let r=d.ranking, c=state.circuits.find(x=>x.id===state.circuit);
- let sorted=[...r].sort((a,b)=>a[state.sort]-b[state.sort]||a.best-b.best||a.avgAll-b.avgAll);
+ let sorted=sortRanking(r);
  $('headStatus').textContent=changingCapture?'Guardando…':c?.state||'Sin datos';$('sessionStatus').textContent=c?.sessionStatus||'Sin señal de tanda';if(!changingCapture)$('collectToggle').textContent=captureActive(state.circuit)?'Detener captura real':'Iniciar captura real';$('banner').hidden=state.source!=='demo';$('sim').hidden=state.source!=='demo';$('sim').textContent=d.simulation?'Detener simulación':'Iniciar simulación';
  $('stats').innerHTML=[['Karts registrados',r.length],['Vueltas registradas',d.laps],['Mejor vuelta',r.length?fmt(Math.min(...r.map(x=>x.best)))+' s':'—'],['Kart líder',sorted.length?'#'+esc(sorted[0].kart):'—']].map(([l,v])=>'<div class="card"><div class="stat">'+l+'</div><div class="num">'+v+'</div></div>').join('');
  let html='';
- html='<div class="panelhead"><h2>Clasificación avanzada</h2><div class="spacer"></div><select id="sort" aria-label="Ordenar"><option value="best">Mejor vuelta</option><option value="avgAll">Mejor media</option></select></div>';
+ html='<div class="panelhead"><h2>Clasificación avanzada</h2><div class="spacer"></div><select id="sort" aria-label="Ordenar"><option value="best">Mejor vuelta</option><option value="avgAll">Mejor media</option></select><button id="sharePdf" type="button" class="primary">Compartir PDF</button></div>';
  const rankingHtml=sorted.length?table(['Pos','Kart','Estado','Mejor (s)','Media general (s)','Vueltas','Puntos','Detalle'],sorted.flatMap((x,i)=>[tr(['<span class="rank-pos p'+(i+1)+'">'+(i+1)+'</span>','<strong>#'+esc(x.kart)+'</strong>',badge(x),fmt(x.best),fmt(x.avgAll),x.valid+'/'+x.laps,x.score??'—','<button data-detail="'+esc(x.kart)+'">'+(state.expanded===x.kart?'Ocultar':'Ver')+'</button>']),...(state.expanded===x.kart?['<tr class="detail"><td colspan="8">Pilotos: '+x.drivers+' · Tandas observadas: '+x.sessions+' · Desviación: '+fmt(x.spread)+' s · Vueltas excluidas: '+(x.laps-x.valid)+'</td></tr>']:[])])):empty(state.source==='real'?'Esperando vueltas reales verificables de Apex Timing.':'Inicia el simulador para generar vueltas ficticias.');
 
- if($('rankingBody'))$('rankingBody').innerHTML=rankingHtml;else $('view').innerHTML=html+'<div id="rankingBody">'+rankingHtml+'</div>';if($('sort')&&$('sort').value!==state.sort)$('sort').value=state.sort;
+ if($('rankingBody'))$('rankingBody').innerHTML=rankingHtml;else $('view').innerHTML=html+'<div id="rankingBody">'+rankingHtml+'</div>';if($('sort')&&$('sort').value!==state.sort)$('sort').value=state.sort;if($('sharePdf'))$('sharePdf').disabled=!sorted.length||changingCapture;
 }
 async function refresh(){if(busy||changingCapture)return;busy=true;const query=new URLSearchParams({circuit:state.circuit,source:state.source,days:state.days});try{const [cs,d]=await Promise.all([localFetch('/api/circuits'),localFetch('/api/dashboard?'+query)]);if(!cs.ok||!d.ok)throw Error('Error del servidor');state.circuits=await cs.json();const data=await d.json();if(changingCapture||query.get('circuit')!==state.circuit||query.get('source')!==state.source||query.get('days')!==String(state.days))return;state.dashboard=data;if(!$('circuit').options.length){$('circuit').innerHTML=state.circuits.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');$('circuit').value=state.circuit}$('error').textContent='';render()}catch(e){$('error').textContent='No se pudo actualizar: '+e.message}finally{busy=false}}
 function captureControls(working){
- changingCapture=working;$('collectToggle').disabled=working;$('circuit').disabled=working;$('sim').disabled=working;$('source').disabled=working;$('clearData').disabled=working;
+ changingCapture=working;if($('sharePdf'))$('sharePdf').disabled=working||!state.dashboard?.ranking.length;$('collectToggle').disabled=working;$('circuit').disabled=working;$('sim').disabled=working;$('source').disabled=working;$('clearData').disabled=working;
  if(working){$('headStatus').textContent='Guardando…';$('collectToggle').textContent='Guardando…'}
 }
 $('circuit').onchange=async e=>{
@@ -178,7 +182,27 @@ $('circuit').onchange=async e=>{
  finally{captureControls(false);$('collectToggle').textContent=captureActive(state.circuit)?'Detener captura real':'Iniciar captura real';refresh()}
 };
 $('source').onchange=e=>{state.source=e.target.value;state.expanded=null;state.dashboard=null;$('view').innerHTML=empty('Cargando fuente…');$('stats').innerHTML='';$('banner').hidden=state.source!=='demo';refresh()};
-$('view').onclick=e=>{if(e.target.dataset.detail){state.expanded=state.expanded===e.target.dataset.detail?null:e.target.dataset.detail;render()}};
+async function shareRanking(){
+ if(changingCapture||!state.dashboard?.ranking.length)return;
+ const circuit=state.circuits.find(x=>x.id===state.circuit)?.name||state.circuit;
+ const source=state.source,sort=state.sort,ranking=sortRanking(state.dashboard.ranking);
+ try{
+  const blob=makeRankingPdf({circuit,source,sort,ranking});
+  const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid'}).format(new Date());
+  const name='KART-ANALYTICS-'+state.circuit+'-'+date+(source==='demo'?'-SIMULACION':'')+'.pdf';
+  if(typeof File==='function'&&navigator.share&&navigator.canShare){
+   const file=new File([blob],name,{type:'application/pdf'});
+   if(navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:'KART-ANALYTICS · '+circuit});return}
+    catch(e){if(e.name==='AbortError')return}
+   }
+  }
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }catch(e){window.alert('No se pudo generar el PDF: '+e.message)}
+}
+$('view').onclick=e=>{if(e.target.id==='sharePdf'){shareRanking();return}if(e.target.dataset.detail){state.expanded=state.expanded===e.target.dataset.detail?null:e.target.dataset.detail;render()}};
 $('view').onchange=e=>{if(e.target.id==='sort')state.sort=e.target.value;render()};
 $('sim').onclick=async()=>{if(!state.dashboard||changingCapture)return;captureControls(true);try{const response=await localFetch('/api/simulation/'+state.circuit+'/'+(state.dashboard.simulation?'stop':'start'),{method:'POST',headers:{'X-Kart-Request':'1'}});if(!response.ok)throw Error('No se pudo cambiar el simulador')}catch(e){$('error').textContent=e.message}finally{captureControls(false);refresh()}};
 $('clearData').onclick=async()=>{
